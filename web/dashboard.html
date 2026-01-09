@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>AI Task Scheduler</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<div class="container">
+<h1>AI Task Scheduler</h1>
+<div class="subtitle">Live Reinforcement Learning vs FIFO Comparison</div>
+
+<div class="buttons">
+    <button class="start-btn" onclick="start()">Start</button>
+    <button class="step-btn" onclick="step()">Next Step</button>
+    <button class="auto-btn" onclick="autoRun()">Auto Run</button>
+</div>
+
+<div id="log" class="output"></div>
+
+<h3>FIFO Completed: <span id="fifo">0</span></h3>
+
+<h3>Live Reward Graph</h3>
+<canvas id="rewardChart"></canvas>
+
+<div class="grid">
+  <div>
+    <h3>Live Reward Graph</h3>
+    <canvas id="rewardChart" height="200"></canvas>
+  </div>
+
+  <div>
+    <h3>Task Queue</h3>
+    <table id="taskTable">
+      <thead>
+        <tr><th>ID</th><th>Exec</th><th>Deadline</th><th>Priority</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+
+<h3>Task Queue</h3>
+<table id="taskTable">
+<thead>
+<tr><th>ID</th><th>Exec</th><th>Deadline</th><th>Priority</th></tr>
+</thead>
+<tbody></tbody>
+</table>
+</div>
+
+<script>
+let rewards=[], labels=[], stepCount=0, auto=null;
+
+const ctx = document.getElementById("rewardChart").getContext("2d");
+const chart = new Chart(ctx,{
+ type:'line',
+ data:{labels:[],datasets:[{label:'Reward',data:[],borderColor:'#00ffcc'}]},
+ options:{responsive:true}
+});
+
+async function start(){
+ const r = await fetch("/start");
+ const d = await r.json();
+ document.getElementById("log").innerText = "Simulation Started\nTasks Loaded: "+d.queue;
+ rewards=[];labels=[];chart.data.labels=[];chart.data.datasets[0].data=[];chart.update();
+}
+
+async function step(){
+ const r = await fetch("/step");
+ const d = await r.json();
+ stepCount++;
+ document.getElementById("log").innerText =
+   "Current Task: "+d.current_task+
+   "\nStrategy: "+d.strategy+
+   "\nReward: "+d.reward+
+   "\nRemaining: "+d.remaining;
+
+ document.getElementById("fifo").innerText = d.fifo_completed;
+
+ labels.push(stepCount); rewards.push(d.reward);
+ chart.data.labels=labels; chart.data.datasets[0].data=rewards; chart.update();
+ loadTable();
+}
+
+function autoRun(){
+ if(auto){ clearInterval(auto); auto=null; return;}
+ auto=setInterval(step,1000);
+}
+
+async function loadTable(){
+ const r=await fetch("/tasks");
+ const tasks=await r.json();
+ const tbody=document.querySelector("#taskTable tbody");
+ tbody.innerHTML="";
+ tasks.forEach(t=>{
+  tbody.innerHTML+=`<tr><td>${t.id}</td><td>${t.execution_time}</td><td>${t.deadline}</td><td>${t.priority}</td></tr>`;
+ });
+}
+</script>
+</body>
+</html>
